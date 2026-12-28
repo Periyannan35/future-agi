@@ -380,14 +380,13 @@ class ScenariosAgent:
                 if isinstance(outcomes, str):
                     try:
                         outcomes = json.loads(outcomes)
-                    except:
+                    except (json.JSONDecodeError, TypeError):
                         outcomes = [outcomes]
                 elif not isinstance(outcomes, list):
                     outcomes = [str(outcomes)]
 
                 # Create flows for this situation - each outcome gets its own flow
                 flows = self._create_nodes_for_situation(situation, outcomes)
-                print(flows, "flows123")
 
                 # Create a case for each flow (each outcome)
                 for j, flow in enumerate(flows):

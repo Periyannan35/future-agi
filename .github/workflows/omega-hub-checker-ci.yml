@@ -1,0 +1,73 @@
+name: Omega Hub Checker CI
+
+on:
+  pull_request:
+    paths:
+      - "services/omega-hub-checker/**"
+      - ".github/workflows/omega-hub-checker-ci.yml"
+  push:
+    branches: [main, develop, dev]
+    paths:
+      - "services/omega-hub-checker/**"
+      - ".github/workflows/omega-hub-checker-ci.yml"
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    omega-hub-checker-ci-${{ github.event_name }}-${{
+    github.event_name == 'pull_request' && github.run_attempt == '1' &&
+    format('pr-{0}', github.event.pull_request.number) ||
+    format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.run_attempt == '1' }}
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24"]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Run omega-hub-checker test suite
+        working-directory: services/omega-hub-checker
+        run: npm test
+
+  docker-build:
+    name: Build omega-hub-checker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build omega-hub-checker Docker image
+        run: docker build -f services/omega-hub-checker/Dockerfile -t omega-hub-checker:ci services/omega-hub-checker
+
+  pass:
+    name: Omega Hub Checker Pass
+    if: always()
+    needs: [test, docker-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require tests and image build
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          BUILD_RESULT: ${{ needs.docker-build.result }}
+        run: |
+          echo "test=$TEST_RESULT docker-build=$BUILD_RESULT"
+          test "$TEST_RESULT" = "success"
+          test "$BUILD_RESULT" = "success"

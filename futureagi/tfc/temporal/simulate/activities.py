@@ -2323,7 +2323,7 @@ def propose_use_cases_covering_workflows(
     # Some LLMs may wrap JSON object; normalize to list if needed.
     try:
         parsed = json.loads(raw)
-    except:
+    except (json.JSONDecodeError, TypeError):
         try:
             parsed = json_repair.loads(raw)
         except Exception as e:

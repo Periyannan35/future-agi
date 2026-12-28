@@ -320,8 +320,8 @@ class KBSeedInstructionAgent:
             try:
                 query = json.loads(query)
                 queries.append(query.get("Query", ""))
-            except:
-                print("unable to get query distilled")
+            except (json.JSONDecodeError, TypeError, AttributeError) as e:
+                self.logger.warning("Unable to get query distilled: %s", e)
 
             # print("THE QUERIES ARE",queries)
             input_cols = input_col * len(queries)
